@@ -599,12 +599,14 @@ WLED_GLOBAL bool aOtaEnabled    _INIT(false);     // ArduinoOTA allows easy upda
 #endif
 WLED_GLOBAL bool otaSameSubnet  _INIT(true);      // prevent OTA updates from other subnets (e.g. internet) if no PIN is set
 WLED_GLOBAL char settingsPIN[5] _INIT(WLED_PIN);  // PIN for settings pages
+WLED_GLOBAL int8_t safemodePin  _INIT(2);         //-1 to disable safemode pin, any valid GPIO pin number otherwise
 WLED_GLOBAL bool correctPIN     _INIT(!strlen(settingsPIN));
 WLED_GLOBAL unsigned long lastEditTime _INIT(0);
 
 WLED_GLOBAL uint16_t userVar0 _INIT(0), userVar1 _INIT(0); //available for use in usermod
 
 // internal global variable declarations
+WLED_GLOBAL bool safeMode _INIT(false);
 // wifi
 WLED_GLOBAL bool apActive _INIT(false);
 WLED_GLOBAL byte apClients _INIT(0);

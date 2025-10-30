@@ -386,6 +386,16 @@ void initServer()
     serveMessage(request, 418, F("418. I'm a teapot."), F("(Tangible Embedded Advanced Project Of Twinkling)"), 254);
   });
 
+  server.on(F("/safemode-reset"), HTTP_POST, [](AsyncWebServerRequest *request){
+    if (safeMode) {
+      resetConfig();
+      doReboot = true;
+      request->send(200, FPSTR(CONTENT_TYPE_PLAIN), F("OK"));
+    } else {
+      request->send(403, FPSTR(CONTENT_TYPE_PLAIN), F("Forbidden"));
+    }
+  });
+
   server.on(F("/upload"), HTTP_POST, [](AsyncWebServerRequest *request) {},
         [](AsyncWebServerRequest *request, const String& filename, size_t index, uint8_t *data,
                       size_t len, bool isFinal) {handleUpload(request, filename, index, data, len, isFinal);}
@@ -474,6 +484,10 @@ void initServer()
 
   server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
     if (captivePortal(request)) return;
+    if (safeMode) {
+      handleStaticContent(request, F("/safemode.htm"), 200, FPSTR(CONTENT_TYPE_HTML), PAGE_safemode, PAGE_safemode_length);
+      return;
+    }
     if (!showWelcomePage || request->hasArg(F("sliders"))) {
       handleStaticContent(request, F("/index.htm"), 200, FPSTR(CONTENT_TYPE_HTML), PAGE_index, PAGE_index_length);
     } else {

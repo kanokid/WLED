@@ -26,8 +26,27 @@
 			loadJS(getURL('/settings/s.js?p=6'), false, undefined, ()=>{
 				setBckFilename(gId("bckcfg"));
 				setBckFilename(gId("bckpresets"));
+				populateSafemodePin();
 			});	// If we set async false, file is loaded and executed, then next statement is processed
 			if (loc) d.Sf.action = getURL('/settings/sec');
+		}
+
+		function populateSafemodePin() {
+			var pinDropdown = document.getElementsByName("SP")[0];
+			pinDropdown.innerHTML = ""; // Clear existing options
+
+			var option = document.createElement("option");
+			option.value = -1;
+			option.text = "Disabled";
+			pinDropdown.add(option);
+
+			for (var i = 0; i < d.max_gpio; i++) {
+				if (d.rsvd.includes(i)) continue;
+				var option = document.createElement("option");
+				option.value = i;
+				option.text = "GPIO " + i;
+				pinDropdown.add(option);
+			}
 		}
 	</script>
 	<style>
@@ -50,6 +69,8 @@
 		<b>Disable OTA when not in use, otherwise an attacker can reflash device software!</b><br>
 		<i>Settings on this page are only changeable if OTA lock is disabled!</i><br>
 		Deny access to WiFi settings if locked: <input type="checkbox" name="OW"><br><br>
+		Safemode Pin: <select name="SP"></select><br>
+		<i>Pulls this pin low at boot to enter safemode.</i><br>
 		Factory reset: <input type="checkbox" name="RS"><br>
 		All settings and presets will be erased.<br><br>
 		<div class="warn">&#9888; Unencrypted transmission. An attacker on the same network can intercept form data!</div>

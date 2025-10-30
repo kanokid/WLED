@@ -357,6 +357,15 @@ void WLED::setup()
   #if !defined(WLED_DEBUG) && defined(ARDUINO_ARCH_ESP32) && !defined(WLED_DEBUG_HOST) && ARDUINO_USB_CDC_ON_BOOT
   Serial.setDebugOutput(false); // switch off kernel messages when using USBCDC
   #endif
+
+  // Safemode check
+  if (safemodePin >= 0) {
+    pinMode(safemodePin, INPUT_PULLUP);
+    if (digitalRead(safemodePin) == LOW) {
+      safeMode = true;
+    }
+  }
+
   DEBUG_PRINTLN();
   DEBUG_PRINTF_P(PSTR("---WLED %s %u INIT---\n"), versionString, VERSION);
   DEBUG_PRINTLN();
@@ -446,13 +455,19 @@ void WLED::setup()
   WLED_SET_AP_SSID(); // otherwise it is empty on first boot until config is saved
   multiWiFi.push_back(WiFiConfig(CLIENT_SSID,CLIENT_PASS)); // initialise vector with default WiFi
 
-  if(!verifyConfig()) {
-    if(!restoreConfig()) {
-      resetConfig();
+  bool needsCfgSave = false;
+  if (safeMode) {
+    DEBUG_PRINTLN(F("Safemode enabled. Skipping config load."));
+    initAP(true);
+  } else {
+    if(!verifyConfig()) {
+      if(!restoreConfig()) {
+        resetConfig();
+      }
     }
+    DEBUG_PRINTLN(F("Reading config"));
+    needsCfgSave = deserializeConfigFromFS();
   }
-  DEBUG_PRINTLN(F("Reading config"));
-  bool needsCfgSave = deserializeConfigFromFS();
   DEBUG_PRINTF_P(PSTR("heap %u\n"), getFreeHeapSize());
 
 #if defined(STATUSLED) && STATUSLED>=0
@@ -463,16 +478,18 @@ void WLED::setup()
   }
 #endif
 
-  DEBUG_PRINTLN(F("Initializing strip"));
-  beginStrip();
-  DEBUG_PRINTF_P(PSTR("heap %u\n"), getFreeHeapSize());
+  if (!safeMode) {
+    DEBUG_PRINTLN(F("Initializing strip"));
+    beginStrip();
+    DEBUG_PRINTF_P(PSTR("heap %u\n"), getFreeHeapSize());
 
-  DEBUG_PRINTLN(F("Usermods setup"));
-  userSetup();
-  UsermodManager::setup();
-  DEBUG_PRINTF_P(PSTR("heap %u\n"), getFreeHeapSize());
+    DEBUG_PRINTLN(F("Usermods setup"));
+    userSetup();
+    UsermodManager::setup();
+    DEBUG_PRINTF_P(PSTR("heap %u\n"), getFreeHeapSize());
 
-  if (needsCfgSave) serializeConfigToFS(); // usermods required new parameters; need to wait for strip to be initialised #4752
+    if (needsCfgSave) serializeConfigToFS(); // usermods required new parameters; need to wait for strip to be initialised #4752
+  }
 
   if (strcmp(multiWiFi[0].clientSSID, DEFAULT_CLIENT_SSID) == 0 && !configBackupExists())
     showWelcomePage = true;
@@ -521,12 +538,14 @@ void WLED::setup()
       ArduinoOTA.setHostname(cmDNS);
   }
 #endif
-#ifdef WLED_ENABLE_DMX
-  initDMXOutput();
-#endif
-#ifdef WLED_ENABLE_DMX_INPUT
-  dmxInput.init(dmxInputReceivePin, dmxInputTransmitPin, dmxInputEnablePin, dmxInputPort);
-#endif
+  if (!safeMode) {
+  #ifdef WLED_ENABLE_DMX
+    initDMXOutput();
+  #endif
+  #ifdef WLED_ENABLE_DMX_INPUT
+    dmxInput.init(dmxInputReceivePin, dmxInputTransmitPin, dmxInputEnablePin, dmxInputPort);
+  #endif
+  }
 
 #ifdef WLED_ENABLE_ADALIGHT
   if (serialCanRX && Serial.available() > 0 && Serial.peek() == 'I') handleImprovPacket();
@@ -537,12 +556,14 @@ void WLED::setup()
   initServer();
   DEBUG_PRINTF_P(PSTR("heap %u\n"), getFreeHeapSize());
 
-#ifndef WLED_DISABLE_INFRARED
-  // init IR
-  DEBUG_PRINTLN(F("initIR"));
-  initIR();
-  DEBUG_PRINTF_P(PSTR("heap %u\n"), getFreeHeapSize());
-#endif
+  if (!safeMode) {
+  #ifndef WLED_DISABLE_INFRARED
+    // init IR
+    DEBUG_PRINTLN(F("initIR"));
+    initIR();
+    DEBUG_PRINTF_P(PSTR("heap %u\n"), getFreeHeapSize());
+  #endif
+  }
 
   // Seed FastLED random functions with an esp random value, which already works properly at this point.
   const uint32_t seed32 = hw_random();

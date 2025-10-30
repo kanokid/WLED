@@ -616,6 +616,8 @@ void handleSettingsSet(AsyncWebServerRequest *request, byte subPage)
       //createEditHandler(correctPIN && !otaLock);
       otaSameSubnet = request->hasArg(F("SU"));
     }
+
+    safemodePin = request->arg(F("SP")).toInt();
   }
 
   #ifdef WLED_ENABLE_DMX // include only if DMX is enabled
